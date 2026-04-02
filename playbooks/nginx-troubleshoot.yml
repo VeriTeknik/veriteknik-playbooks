@@ -1,0 +1,46 @@
+name: Nginx Sorun Giderme
+description: Nginx durum, yapılandırma ve hata loglarını kontrol eder
+tags: [web, nginx, troubleshooting]
+classification: safe
+
+steps:
+  - name: nginx_installed
+    description: Nginx kurulu mu
+    command:
+      default: "nginx -v 2>&1 || echo 'Nginx kurulu değil'"
+
+  - name: nginx_status
+    description: Nginx servis durumu
+    command:
+      systemd: "systemctl status nginx --no-pager 2>/dev/null || systemctl status openresty --no-pager 2>/dev/null"
+      openrc: "rc-service nginx status 2>/dev/null"
+      freebsd-rc: "service nginx status 2>/dev/null"
+      default: "service nginx status 2>/dev/null || echo 'Durum alınamadı'"
+
+  - name: nginx_config_test
+    description: Yapılandırma doğrulaması
+    command:
+      default: "nginx -t 2>&1"
+
+  - name: nginx_error_log
+    description: Son 30 hata log satırı
+    command:
+      default: "tail -30 /var/log/nginx/error.log 2>/dev/null || tail -30 /usr/local/var/log/nginx/error.log 2>/dev/null || echo 'Hata logu bulunamadı'"
+      freebsd: "tail -30 /var/log/nginx/error.log 2>/dev/null || tail -30 /usr/local/log/nginx/error.log 2>/dev/null"
+      alpine: "tail -30 /var/log/nginx/error.log 2>/dev/null"
+
+  - name: nginx_access_recent
+    description: Son 10 erişim logu
+    command:
+      default: "tail -10 /var/log/nginx/access.log 2>/dev/null || echo 'Erişim logu bulunamadı'"
+
+  - name: nginx_connections
+    description: Aktif bağlantılar
+    command:
+      default: "ss -tlnp | grep -E ':80|:443' 2>/dev/null || netstat -tlnp | grep -E ':80|:443' 2>/dev/null"
+      freebsd: "sockstat -l4 | grep -E ':80|:443' 2>/dev/null"
+
+  - name: nginx_workers
+    description: Worker süreçleri
+    command:
+      default: "ps aux | grep '[n]ginx' | head -10"

@@ -1,0 +1,57 @@
+name: Disk Temizleme Analizi
+description: Disk kullanımını analiz eder ve temizlenebilecek alanları gösterir
+tags: [maintenance, disk, cleanup]
+classification: safe
+
+steps:
+  - name: disk_overview
+    description: Genel disk kullanımı
+    command:
+      default: "df -h"
+
+  - name: large_directories
+    description: En büyük dizinler (kök düzey)
+    command:
+      default: "du -sh /* 2>/dev/null | sort -rh | head -15"
+    timeoutMs: 60000
+
+  - name: old_logs
+    description: 30 günden eski log dosyaları
+    command:
+      default: "find /var/log -type f -mtime +30 -size +1M 2>/dev/null | head -20 || echo 'Eski log bulunamadı'"
+    timeoutMs: 15000
+
+  - name: package_cache
+    description: Paket yöneticisi önbellek boyutu
+    command:
+      debian: "du -sh /var/cache/apt/archives/ 2>/dev/null || echo '0'"
+      rhel: "du -sh /var/cache/yum/ 2>/dev/null || du -sh /var/cache/dnf/ 2>/dev/null || echo '0'"
+      alpine: "du -sh /var/cache/apk/ 2>/dev/null || echo '0'"
+      arch: "du -sh /var/cache/pacman/pkg/ 2>/dev/null || echo '0'"
+      suse: "du -sh /var/cache/zypp/ 2>/dev/null || echo '0'"
+      freebsd: "du -sh /var/cache/pkg/ 2>/dev/null || echo '0'"
+      default: "echo 'Paket önbelleği bulunamadı'"
+
+  - name: tmp_usage
+    description: Geçici dosya alanları
+    command:
+      default: "du -sh /tmp /var/tmp 2>/dev/null"
+
+  - name: journal_size
+    description: Systemd journal boyutu
+    command:
+      systemd: "journalctl --disk-usage 2>/dev/null || echo 'Journal bulunamadı'"
+      default: "echo 'Systemd journal bu sistemde yok'"
+
+  - name: old_kernels
+    description: Eski kernel paketleri
+    command:
+      debian: "dpkg -l 'linux-image-*' 2>/dev/null | grep '^ii' | head -10"
+      rhel: "rpm -qa kernel 2>/dev/null | head -10"
+      default: "echo 'Kernel listesi bu OS için desteklenmiyor'"
+
+  - name: docker_usage
+    description: Docker disk kullanımı (varsa)
+    command:
+      default: "docker system df 2>/dev/null || echo 'Docker kurulu değil'"
+    continueOnError: true

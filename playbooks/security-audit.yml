@@ -1,0 +1,62 @@
+name: Güvenlik Denetimi
+description: Başarısız oturum açma, dinleyen portlar, şüpheli süreçler ve güvenlik güncellemelerini kontrol eder
+tags: [security, audit, compliance]
+classification: safe
+
+steps:
+  - name: failed_logins
+    description: Son başarısız oturum açma denemeleri
+    command:
+      debian: "grep 'Failed password' /var/log/auth.log 2>/dev/null | tail -20 || journalctl -u sshd --no-pager -n 20 2>/dev/null | grep -i 'failed'"
+      rhel: "grep 'Failed password' /var/log/secure 2>/dev/null | tail -20 || journalctl -u sshd --no-pager -n 20 2>/dev/null | grep -i 'failed'"
+      alpine: "grep 'Failed password' /var/log/messages 2>/dev/null | tail -20"
+      freebsd: "grep 'Failed password' /var/log/auth.log 2>/dev/null | tail -20"
+      default: "journalctl -u sshd --no-pager -n 20 2>/dev/null | grep -i 'failed' || echo 'Log bulunamadı'"
+
+  - name: listening_ports
+    description: Tüm dinleyen portlar ve servisleri
+    command:
+      default: "ss -tlnp 2>/dev/null || netstat -tlnp 2>/dev/null"
+      freebsd: "sockstat -l4 2>/dev/null"
+
+  - name: running_as_root
+    description: Root olarak çalışan süreçler
+    command:
+      default: "ps aux | awk '$1==\"root\"' | grep -v '\\[' | head -20"
+
+  - name: ssh_config_check
+    description: SSH güvenlik yapılandırması
+    command:
+      default: "grep -E '^(PermitRootLogin|PasswordAuthentication|PubkeyAuthentication|Port|MaxAuthTries)' /etc/ssh/sshd_config 2>/dev/null || echo 'sshd_config bulunamadı'"
+      freebsd: "grep -E '^(PermitRootLogin|PasswordAuthentication|PubkeyAuthentication|Port|MaxAuthTries)' /etc/ssh/sshd_config 2>/dev/null"
+
+  - name: firewall_status
+    description: Güvenlik duvarı durumu
+    command:
+      debian: "ufw status verbose 2>/dev/null || iptables -L -n --line-numbers 2>/dev/null | head -30"
+      rhel: "firewall-cmd --list-all 2>/dev/null || iptables -L -n --line-numbers 2>/dev/null | head -30"
+      alpine: "iptables -L -n --line-numbers 2>/dev/null | head -30"
+      freebsd: "pfctl -sr 2>/dev/null | head -30 || ipfw list 2>/dev/null | head -30"
+      default: "iptables -L -n --line-numbers 2>/dev/null | head -30 || echo 'Güvenlik duvarı durumu alınamadı'"
+
+  - name: security_updates
+    description: Bekleyen güvenlik güncellemeleri
+    command:
+      debian: "apt list --upgradable 2>/dev/null | grep -i secur | head -20 || echo 'Güvenlik güncellemesi yok'"
+      rhel: "yum updateinfo list security 2>/dev/null | tail -20 || dnf updateinfo list security 2>/dev/null | tail -20"
+      alpine: "apk version -v -l '<' 2>/dev/null | head -20"
+      suse: "zypper list-patches --category security 2>/dev/null | head -20"
+      arch: "pacman -Qu 2>/dev/null | head -20"
+      freebsd: "pkg audit -F 2>/dev/null | head -20"
+      default: "echo 'Bu OS için güvenlik güncelleme kontrolü desteklenmiyor'"
+
+  - name: last_logins
+    description: Son başarılı oturum açmalar
+    command:
+      default: "last -n 10 2>/dev/null || echo 'last komutu bulunamadı'"
+
+  - name: world_writable
+    description: Herkes tarafından yazılabilir dosyalar (/etc ve /usr)
+    command:
+      default: "find /etc /usr -xdev -type f -perm -0002 2>/dev/null | head -10 || echo 'Bulunamadı'"
+    timeoutMs: 15000

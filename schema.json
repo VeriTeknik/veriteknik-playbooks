@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Morpheus DevOps Playbook",
+  "type": "object",
+  "required": ["name", "description", "steps"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Display name of the playbook"
+    },
+    "description": {
+      "type": "string",
+      "description": "What this playbook does"
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Categorization tags"
+    },
+    "classification": {
+      "type": "string",
+      "enum": ["safe", "moderate", "dangerous"],
+      "description": "Security classification — determines OTP requirement"
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "command"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Step identifier"
+          },
+          "description": {
+            "type": "string",
+            "description": "What this step does"
+          },
+          "command": {
+            "type": "object",
+            "description": "OS-keyed command map. Keys: distroId, family, init system, or 'default'",
+            "additionalProperties": { "type": "string" }
+          },
+          "continueOnError": {
+            "type": "boolean",
+            "default": false,
+            "description": "Continue to next step if this one fails"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "default": 30000,
+            "description": "Per-step timeout in milliseconds"
+          }
+        }
+      }
+    }
+  }
+}

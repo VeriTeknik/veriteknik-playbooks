@@ -1,0 +1,58 @@
+name: Sistem Sağlık Kontrolü
+description: CPU, bellek, disk, servisler ve ağ durumunu kontrol eder
+tags: [monitoring, diagnostics]
+classification: safe
+
+steps:
+  - name: os_info
+    description: İşletim sistemi bilgisi
+    command:
+      default: "uname -a"
+
+  - name: uptime_load
+    description: Uptime ve yük ortalaması
+    command:
+      default: "uptime"
+
+  - name: cpu_info
+    description: CPU bilgisi
+    command:
+      default: "nproc && cat /proc/cpuinfo 2>/dev/null | grep 'model name' | head -1 || sysctl -n hw.model 2>/dev/null"
+
+  - name: memory_usage
+    description: Bellek kullanımı
+    command:
+      default: "free -h 2>/dev/null || vmstat 2>/dev/null | tail -1"
+      freebsd: "sysctl -n hw.physmem && swapinfo -h 2>/dev/null"
+
+  - name: disk_usage
+    description: Disk kullanımı
+    command:
+      default: "df -h"
+
+  - name: disk_inode
+    description: Inode kullanımı
+    command:
+      default: "df -i 2>/dev/null | head -10"
+      freebsd: "df -i | head -10"
+
+  - name: top_processes
+    description: En çok kaynak kullanan süreçler
+    command:
+      default: "ps aux --sort=-%mem 2>/dev/null | head -10 || ps aux | head -10"
+      freebsd: "ps aux -o pid,user,%cpu,%mem,command | head -10"
+
+  - name: service_status
+    description: Çalışan servisler
+    command:
+      systemd: "systemctl list-units --type=service --state=running --no-pager | head -25"
+      openrc: "rc-status 2>/dev/null | head -25"
+      freebsd-rc: "service -e 2>/dev/null | head -25"
+      default: "service --status-all 2>/dev/null | grep '+' | head -25"
+
+  - name: network_listeners
+    description: Dinleyen portlar
+    command:
+      default: "ss -tlnp 2>/dev/null || netstat -tlnp 2>/dev/null"
+      freebsd: "sockstat -l4 2>/dev/null | head -20"
+      openbsd: "netstat -an -f inet | grep LISTEN | head -20"
